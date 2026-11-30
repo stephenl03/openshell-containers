@@ -1,0 +1,37 @@
+# OpenShell provider profile for the Telegram Bot API, used by the Hermes gateway.
+#   openshell profile lint   -f images/hermes/providers/telegram.yaml
+#   openshell profile import -f images/hermes/providers/telegram.yaml
+#   TELEGRAM_BOT_TOKEN=... openshell provider create --name telegram --type telegram \
+#     --credential TELEGRAM_BOT_TOKEN
+#
+# Credential scope: TELEGRAM_BOT_TOKEN is a placeholder (openshell:resolve:env:...) inside the
+# sandbox. Telegram carries the token in the URL path (/bot<TOKEN>/getUpdates,
+# /file/bot<TOKEN>/<file_path>); the sandbox proxy resolves placeholders in path segments,
+# including concatenated ones like bot<placeholder>, and only for this endpoint.
+# Binaries: Hermes's venv and its uv-managed CPython only. Long polling only (outbound HTTPS);
+# no webhook, no inbound port.
+id: telegram
+display_name: Telegram Bot API
+description: Telegram Bot API (api.telegram.org) for the Hermes gateway, token in the URL path
+category: messaging
+credentials:
+  - name: bot_token
+    description: Telegram bot token from @BotFather
+    env_vars: [TELEGRAM_BOT_TOKEN]
+    required: true
+    auth_style: path
+    path_template: /bot{credential}/
+discovery:
+  credentials: [bot_token]
+endpoints:
+  - host: api.telegram.org
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "/bot*/**" }
+      - allow: { method: POST, path: "/bot*/**" }
+      - allow: { method: GET, path: "/file/bot*/**" }
+binaries:
+  - /opt/hermes/.venv/**
+  - /opt/uv-python/**

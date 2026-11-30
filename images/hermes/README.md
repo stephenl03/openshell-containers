@@ -97,6 +97,40 @@ OpenShell replaces the image's CMD with its supervisor, so always pass the comma
 `--yolo` skips Hermes's dangerous-command approval prompts, which a non-interactive run cannot
 answer; OpenShell's policy still applies.
 
+## Telegram gateway (always-on)
+
+`hermes gateway run` as the sandbox's main process, long-polling the Telegram Bot API (no webhook,
+no inbound port; the API server on 8642 stays off).
+
+- **Token:** provider `telegram` from the profile in `providers/telegram.yaml`. Inside the sandbox
+  `TELEGRAM_BOT_TOKEN` is a placeholder; python-telegram-bot puts it in the URL path
+  (`/bot<TOKEN>/getUpdates`) and the OpenShell proxy swaps in the real token (path-segment
+  resolution, concatenated `bot<placeholder>` included) only for `api.telegram.org:443` and only
+  for `/opt/hermes/.venv/**` and `/opt/uv-python/**`. The profile's endpoint is composed into
+  the effective policy, so the image policy does not list Telegram.
+- **Who can talk to it:** `TELEGRAM_ALLOWED_USERS=<numeric user id>` (sandbox `--env`; not a
+  secret). Everyone else is denied; `unauthorized_dm_behavior: ignore` in `config.yaml` means
+  unknown senders get no reply at all (Hermes's default `pair` would send them a pairing code).
+  Never set `GATEWAY_ALLOW_ALL_USERS` / `TELEGRAM_ALLOW_ALL_USERS`.
+- `HERMES_TELEGRAM_DISABLE_FALLBACK_IPS=true` (image ENV) skips Hermes's DNS-over-HTTPS lookup of
+  fallback IPs, which the policy would block; the proxy resolves `api.telegram.org`.
+- `--restart-policy always`: the OpenShell gateway restarts the main process (and so the
+  Telegram gateway) whenever it exits, and a replaced pod runs the same command.
+
+```bash
+openshell profile import -f images/hermes/providers/telegram.yaml
+TELEGRAM_BOT_TOKEN=... openshell provider create --name telegram --type telegram \
+  --credential TELEGRAM_BOT_TOKEN          # value read from the env, not argv
+openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:sha-<commit> \
+  --provider studio --provider telegram --memory 4Gi --detach --no-tty \
+  --restart-policy always --env TELEGRAM_ALLOWED_USERS=<your telegram user id> \
+  -- hermes gateway run --no-supervise
+openshell logs hermes                       # "[telegram] Connected to Telegram (polling mode)"
+```
+
+Only one process may poll a bot token: do not call `getUpdates` for this bot anywhere else, and
+do not start a second gateway inside the sandbox.
+
 ## Provenance
 
 - Install approach adapted from NVIDIA/NemoClaw `agents/hermes/Dockerfile.base` (uv sync from the

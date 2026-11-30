@@ -38,3 +38,9 @@ model_catalog:
   # hermes-agent.nousresearch.com, raw.githubusercontent.com and openrouter.ai,
   # none of which the policy allows; the local model needs none of them.
   enabled: false
+
+# Messaging gateway (`hermes gateway run`). Telegram turns on when TELEGRAM_BOT_TOKEN is
+# set (OpenShell `telegram` provider, a placeholder the proxy resolves); who may talk to the
+# bot is TELEGRAM_ALLOWED_USERS (sandbox --env). Unknown senders are denied either way;
+# `ignore` also stops Hermes from replying to them with a pairing code (default `pair`).
+unauthorized_dm_behavior: ignore

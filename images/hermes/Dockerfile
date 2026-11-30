@@ -4,6 +4,7 @@
 #
 #   podman build --platform linux/amd64 -t localhost/hermes:0.23.5 images/hermes   (from the repo root)
 #   openshell sandbox create --from ghcr.io/stephenl03/hermes:0.23.5 --provider studio -- hermes
+#   Telegram gateway (always-on): README.md "Telegram gateway".
 #
 # No credentials are baked in. The default model is the Mac Studio llama-server; its
 # key comes from the OpenShell `studio` provider at runtime (README.md).
@@ -25,8 +26,10 @@ ARG PYTHON_VERSION=3.14.9
 # Release tag and the commit it must resolve to.
 ARG HERMES_VERSION=0.23.5
 ARG HERMES_COMMIT=a428f5344f777ccafe389c79d5b09384abef1437
-# pty is an empty marker extra (ptyprocess is a core dep); mcp adds MCP client support.
-ARG HERMES_EXTRAS="pty mcp"
+# pty is an empty marker extra (ptyprocess is a core dep); mcp adds MCP client support;
+# telegram adds python-telegram-bot for the Telegram gateway (Hermes would otherwise try to
+# lazy-install it into the read-only /opt venv at first use).
+ARG HERMES_EXTRAS="pty mcp telegram"
 ARG SANDBOX_UID=10001
 ARG SANDBOX_GID=10001
 
@@ -101,8 +104,12 @@ RUN groupadd --gid "${SANDBOX_GID}" sandbox \
 COPY config/gitconfig /etc/gitconfig
 COPY config/policy.yaml /etc/openshell/policy.yaml
 
+# HERMES_TELEGRAM_DISABLE_FALLBACK_IPS: skip Hermes's DNS-over-HTTPS discovery of
+# api.telegram.org fallback IPs (dns.google / cloudflare-dns.com, blocked by the policy); in
+# OpenShell all traffic goes through the sandbox proxy, which resolves api.telegram.org itself.
 ENV HOME=/sandbox \
     HERMES_HOME=/sandbox/.hermes \
+    HERMES_TELEGRAM_DISABLE_FALLBACK_IPS=true \
     PATH=/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin
 
 USER sandbox:sandbox
