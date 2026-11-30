@@ -11,7 +11,7 @@ comes from [`VERSION`](VERSION).
 |---|---|
 | Base | `nvcr.io/nvidia/base/ubuntu:24.04@sha256:d9461f42…e378` (same as `pi`) |
 | Claude Code | 2.1.318 native linux-x64 binary at `/usr/local/bin/claude` (see below) |
-| gh | 2.103.3 (official cli.github.com apt repo) |
+| gh | 2.106.0 (official cli.github.com apt repo; the repo keeps only the latest version) |
 | Other tools | git, curl, jq, ripgrep, fd (`fd-find`, symlinked), less, openssh-client, iproute2, procps, openssh-sftp-server |
 | Node.js | not installed: the native binary does not need it |
 | User | `sandbox`, UID/GID 10001, HOME=`/sandbox` |
@@ -113,7 +113,9 @@ the sandbox.
 community base sandbox policy (`NVIDIA/OpenShell-Community` `sandboxes/base/policy.yaml` @
 `edb65583`). It allows `api.anthropic.com` (TLS terminated, so credentials can be injected),
 `platform.claude.com` and `claude.ai` for `/usr/local/bin/claude`, read-only git to github.com,
-and read-only api.github.com for gh and claude. Override with `--policy`.
+and read-only api.github.com for gh and claude. Gateway 0.1.7 rejects `tls: terminate`
+("unknown tls value", removed upstream in OpenShell 0.1.0), so the policy omits `tls` and gets
+automatic TLS termination. Override with `--policy`.
 
 ## Notes and caveats
 
