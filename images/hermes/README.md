@@ -45,15 +45,28 @@ CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:0.23.5
   - `model`: `provider: custom`, `base_url: http://172.16.10.56:8000/v1`, `default: qwen`,
     `api_key: ${OPENAI_API_KEY}`, `context_length: 65536`
   - `terminal`: local backend, cwd `/sandbox`, `home_mode: real` (tools see `HOME=/sandbox`)
-  - `agent.disabled_toolsets: [browser, image_gen, tts]`; `updates.check: false`
+  - `agent.disabled_toolsets: [browser, image_gen, tts]`; `updates.check: false`;
+    `model_catalog.enabled: false` (the curated model lists come from openrouter.ai and
+    raw.githubusercontent.com, which the policy blocks)
+  - `_config_version: 54` (v0.23.5's schema). Without it Hermes logs "config predates version 12"
+    and skips migrations.
+  - Hermes warns that `context_length` pins `qwen` at 65,536 while llama-server advertises 131,072.
+    The pin is intended (64k per model in router mode).
 - Self-update checks are off: there is no `.git` in `/opt/hermes`, and `/opt/hermes/install-stamp.json`
   (written by Hermes's `scripts/write_install_stamp.py`, `updateMechanism: external`) supplies the
   version. `hermes --version` prints `v0.23.5 … upstream a428f534`, `Install method: unknown`, and
   does not contact GitHub. Upgrade by bumping the image.
-- `hermes chat` starts a background `hermes gateway run --idle-exit` process. It exits on its own.
+- `hermes chat` hands the turn to a background `hermes gateway run --idle-exit` process (exits
+  after 600 s idle). It keeps the config it started with: after editing `config.yaml`, stop it
+  (`pkill -f 'hermes_cli.main --profile default gateway'`) or wait for it to exit.
+- Hermes's "owner-death supervisor" cannot run in OpenShell: `kill(-pgid, 0)` returns EPERM in the
+  sandbox, so `process_supervisor.sh` exits 2 and Hermes logs `owner-death supervisor exited
+  (status 2)`. Only Hermes's safety net for orphaned children after a crash is lost; tools work.
 - `/etc/openshell/policy.yaml` = the pi policy plus `/opt` read-only, `/dev/pts` read-write (PTYs
-  for the terminal tool and REPL, from NemoClaw's Hermes policy), and GET-only PyPI. It does not
-  allow the model endpoint: the `studio` provider adds that.
+  for the terminal tool and REPL, from NemoClaw's Hermes policy), GET-only PyPI, and GET-only
+  `hermes-agent.nousresearch.com/docs/api/**` + `nousresearch.github.io` (plugin catalog refresh).
+  It does not allow the model endpoint: the `studio` provider adds that. Gateway 0.1.7 rejects
+  `tls: terminate` ("unknown tls value"), so unlike the pi policy it omits that field.
 
 ## Model access: the `studio` provider
 

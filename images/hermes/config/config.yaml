@@ -6,6 +6,11 @@
 # Qwen3.6-35B-A3B, 64k context per model). The OpenShell `studio` provider
 # (profile studio-llama) sets OPENAI_API_KEY to a placeholder; the sandbox
 # proxy swaps in the real bearer token on requests to 172.16.10.56:8000.
+
+# Schema version of Hermes v0.23.5 (hermes_cli/config_defaults.py); without it
+# Hermes treats the file as pre-v12 and skips migrations with a warning.
+_config_version: 54
+
 model:
   provider: custom
   base_url: http://172.16.10.56:8000/v1
@@ -27,3 +32,9 @@ agent:
 updates:
   # The image has no git checkout; upgrades come from a new image tag.
   check: false
+
+model_catalog:
+  # The curated OpenRouter/Nous model lists are fetched from
+  # hermes-agent.nousresearch.com, raw.githubusercontent.com and openrouter.ai,
+  # none of which the policy allows; the local model needs none of them.
+  enabled: false

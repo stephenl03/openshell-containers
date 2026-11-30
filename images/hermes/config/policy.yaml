@@ -5,6 +5,8 @@
 # read-only for the Hermes install, PyPI read-only.
 # Copied to /etc/openshell/policy.yaml. A policy passed at `openshell sandbox
 # create --policy` takes precedence.
+# Gateway 0.1.7 rejects `tls: terminate` ("unknown tls value"); TLS is
+# terminated automatically for protocol: rest endpoints, so the field is omitted.
 #
 # Model access is NOT granted here: attach the `studio` provider (profile
 # studio-llama), which adds 172.16.10.56:8000 for Hermes's Python.
@@ -44,14 +46,12 @@ network_policies:
       - host: pypi.org
         port: 443
         protocol: rest
-        tls: terminate
         enforcement: enforce
         rules:
           - allow: { method: GET, path: "/**" }
       - host: files.pythonhosted.org
         port: 443
         protocol: rest
-        tls: terminate
         enforcement: enforce
         rules:
           - allow: { method: GET, path: "/**" }
@@ -61,13 +61,35 @@ network_policies:
       - { path: /opt/hermes/.venv/** }
       - { path: /opt/uv-python/** }
 
+  # Nous Research docs host, GET only: Hermes refreshes its plugin catalog
+  # (including the removed-plugin kill list) from
+  # https://hermes-agent.nousresearch.com/docs/api/plugin-catalog.json, which
+  # 301s to GitHub Pages. Without it Hermes falls back to the in-tree copy.
+  nous_research:
+    name: nous_research
+    endpoints:
+      - host: hermes-agent.nousresearch.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/docs/api/**" }
+      - host: nousresearch.github.io
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/**" }
+    binaries:
+      - { path: /opt/hermes/.venv/** }
+      - { path: /opt/uv-python/** }
+
   github_git:
     name: github-git
     endpoints:
       - host: github.com
         port: 443
         protocol: rest
-        tls: terminate
         enforcement: enforce
         rules:
           - allow: { method: GET, path: "/**/info/refs*" }
@@ -84,7 +106,6 @@ network_policies:
       - host: api.github.com
         port: 443
         protocol: rest
-        tls: terminate
         enforcement: enforce
         access: read-only
     binaries:
