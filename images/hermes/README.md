@@ -16,7 +16,7 @@ Image: `ghcr.io/stephenl03/hermes` (tags `0.23.5`, `sha-<short>`, `latest`), bui
 | Python (Hermes) | CPython 3.14.9 (python-build-standalone via `uv python install`) in `/opt/uv-python` |
 | uv | 0.13.5, GitHub release tarball, sha256-checked (same pins as Hermes's `pm/lock.json`) |
 | Python (agent scripts) | Ubuntu `python3` 3.12 + `python3-venv` |
-| gh | 2.103.3 (official cli.github.com apt repo) |
+| gh | 2.106.0 (official cli.github.com apt repo; the repo keeps only the latest version) |
 | Other tools | git, curl, jq, ripgrep, fd, less, tmux, openssh-client, iproute2, procps, openssh-sftp-server |
 | User | `sandbox`, UID/GID 10001, HOME=`/sandbox`, `HERMES_HOME=/sandbox/.hermes` |
 

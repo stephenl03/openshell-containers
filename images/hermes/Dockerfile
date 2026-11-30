@@ -17,7 +17,7 @@
 ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:24.04@sha256:d9461f428eea54e553add3a5158a0f245c6e1ea73efc59fff8e98e3d4a38e378
 FROM ${BASE_IMAGE}
 
-ARG GH_VERSION=2.103.3
+ARG GH_VERSION=2.106.0
 # uv and CPython pins match hermes-agent v0.23.5 pm/lock.json (linux-x64).
 ARG UV_VERSION=0.13.5
 ARG UV_SHA256=f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f
