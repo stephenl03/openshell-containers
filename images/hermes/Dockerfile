@@ -64,7 +64,9 @@ RUN set -eux; \
 # CPython (python-build-standalone, hash-checked by uv) in /opt/uv-python, and the
 # Hermes venv in /opt/hermes/.venv from the release's uv.lock (--frozen, no dev group).
 # The checkout must match HERMES_COMMIT; .git is then removed, which also turns off
-# Hermes's git-based self-update checks.
+# Hermes's git-based self-update checks. Without .git Hermes reads its version from
+# install-stamp.json, written with Hermes's own scripts/write_install_stamp.py
+# (updateMechanism external = the image owns updates).
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python \
     UV_PYTHON_PREFERENCE=only-managed \
     UV_LINK_MODE=copy \
@@ -79,11 +81,15 @@ RUN set -eux; \
     extras=""; for e in ${HERMES_EXTRAS}; do extras="${extras} --extra ${e}"; done; \
     UV_CACHE_DIR=/tmp/uv-cache uv sync --frozen --no-dev --python "${PYTHON_VERSION}" ${extras}; \
     rm -rf /tmp/uv-cache; \
+    /opt/hermes/.venv/bin/python -I scripts/write_install_stamp.py --output /opt/hermes/install-stamp.json \
+      --commit "${HERMES_COMMIT}" --base-version "${HERMES_VERSION}" --distance 0 \
+      --source ci --update-mechanism external; \
     ln -s /opt/hermes/.venv/bin/hermes /usr/local/bin/hermes; \
     chmod -R a+rX,go-w /opt/hermes /opt/uv-python; \
     /opt/hermes/.venv/bin/python --version; \
-    HERMES_HOME=/tmp/hermes-build-home hermes --version; \
-    rm -rf /tmp/hermes-build-home
+    HERMES_HOME=/tmp/hermes-build-home hermes --version | tee /tmp/hermes-version; \
+    grep -q "v${HERMES_VERSION} " /tmp/hermes-version; \
+    rm -rf /tmp/hermes-build-home /tmp/hermes-version
 
 # Runtime user matching OpenShell's Kubernetes default identity. HOME = /sandbox
 # (the only writable tree besides /tmp under the OpenShell filesystem policy).

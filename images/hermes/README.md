@@ -46,8 +46,10 @@ CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:0.23.5
     `api_key: ${OPENAI_API_KEY}`, `context_length: 65536`
   - `terminal`: local backend, cwd `/sandbox`, `home_mode: real` (tools see `HOME=/sandbox`)
   - `agent.disabled_toolsets: [browser, image_gen, tts]`; `updates.check: false`
-- Self-update checks are off: there is no `.git` in `/opt/hermes`, so `hermes --version` reports
-  `Install method: unknown` and does not contact GitHub. Upgrade by bumping the image.
+- Self-update checks are off: there is no `.git` in `/opt/hermes`, and `/opt/hermes/install-stamp.json`
+  (written by Hermes's `scripts/write_install_stamp.py`, `updateMechanism: external`) supplies the
+  version. `hermes --version` prints `v0.23.5 … upstream a428f534`, `Install method: unknown`, and
+  does not contact GitHub. Upgrade by bumping the image.
 - `hermes chat` starts a background `hermes gateway run --idle-exit` process. It exits on its own.
 - `/etc/openshell/policy.yaml` = the pi policy plus `/opt` read-only, `/dev/pts` read-write (PTYs
   for the terminal tool and REPL, from NemoClaw's Hermes policy), and GET-only PyPI. It does not
