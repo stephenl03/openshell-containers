@@ -1,0 +1,29 @@
+# Hermes Agent config, seeded into /sandbox/.hermes/config.yaml (HERMES_HOME).
+# /sandbox is a PVC filled from the image only on first start, so edits made
+# inside a sandbox stick; image changes here only reach new sandboxes.
+#
+# Default model: the Mac Studio llama-server (router mode, alias "qwen" =
+# Qwen3.6-35B-A3B, 64k context per model). The OpenShell `studio` provider
+# (profile studio-llama) sets OPENAI_API_KEY to a placeholder; the sandbox
+# proxy swaps in the real bearer token on requests to 172.16.10.56:8000.
+model:
+  provider: custom
+  base_url: http://172.16.10.56:8000/v1
+  default: qwen
+  api_key: ${OPENAI_API_KEY}
+  context_length: 65536
+
+terminal:
+  backend: local
+  cwd: /sandbox
+  # Keep HOME=/sandbox for tool subprocesses (git/gh config, ~/.bashrc).
+  home_mode: real
+
+agent:
+  # No Chromium in the image; image generation and TTS need cloud APIs the
+  # policy does not allow.
+  disabled_toolsets: [browser, image_gen, tts]
+
+updates:
+  # The image has no git checkout; upgrades come from a new image tag.
+  check: false

@@ -8,6 +8,7 @@ OpenShell gateway, but work with any OpenShell gateway that can pull from `ghcr.
 |---|---|---|
 | [`images/pi`](images/pi) | [pi coding agent](https://pi.dev) 1.5.0 + pi-claude-auth 0.1.3, Node 24 | `ghcr.io/stephenl03/pi:1.5.0` |
 | [`images/claude-code`](images/claude-code) | [Claude Code](https://code.claude.com/docs) 2.1.318 (native binary) | `ghcr.io/stephenl03/claude-code:2.1.318` |
+| [`images/hermes`](images/hermes) | [Hermes Agent](https://github.com/NousResearch/hermes-agent) 0.23.5, Python 3.14, preset for the Studio llama-server | `ghcr.io/stephenl03/hermes:0.23.5` |
 
 All images follow the same conventions:
 
@@ -90,6 +91,10 @@ openshell profile import --global \
 openshell provider create --name claude --type claude-code --from-existing
 openshell sandbox create --name claude --from ghcr.io/stephenl03/claude-code:2.1.318 \
   --provider claude -- claude
+
+# Hermes Agent on the Studio llama-server (provider `studio`, profile `studio-llama`)
+openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:0.23.5 \
+  --provider studio --memory 4Gi --detach -- sleep infinity
 ```
 
 See each image's README for auth options (subscription tokens, GitHub), policy details and

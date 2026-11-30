@@ -1,0 +1,91 @@
+# OpenShell sandbox policy for the hermes image.
+# Based on images/pi/config/policy.yaml plus the Hermes-specific parts of
+# NVIDIA/NemoClaw agents/hermes/policy-additions.yaml
+# (commit 1b2e96ca7eb8255e8519fe95d6db734b46bc288b): /dev/pts for PTYs, /opt
+# read-only for the Hermes install, PyPI read-only.
+# Copied to /etc/openshell/policy.yaml. A policy passed at `openshell sandbox
+# create --policy` takes precedence.
+#
+# Model access is NOT granted here: attach the `studio` provider (profile
+# studio-llama), which adds 172.16.10.56:8000 for Hermes's Python.
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /opt
+    - /proc
+    - /dev/urandom
+    - /etc
+    - /var/log
+  read_write:
+    - /sandbox
+    - /tmp
+    - /dev/null
+    # PTY devices: terminal.backend local and the prompt_toolkit REPL open
+    # /dev/ptmx -> /dev/pts/ptmx and /dev/pts/<n>. Grant the directory, not
+    # the /dev/ptmx symlink (NemoClaw #4513).
+    - /dev/pts
+
+landlock:
+  compatibility: best_effort
+
+process:
+  run_as_user: sandbox
+  run_as_group: sandbox
+
+network_policies:
+  # PyPI, read-only: pip/uv installs of skill or plugin dependencies.
+  pypi:
+    name: pypi
+    endpoints:
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        tls: terminate
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/**" }
+      - host: files.pythonhosted.org
+        port: 443
+        protocol: rest
+        tls: terminate
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/**" }
+    binaries:
+      - { path: /usr/local/bin/uv }
+      - { path: /usr/bin/python3* }
+      - { path: /opt/hermes/.venv/** }
+      - { path: /opt/uv-python/** }
+
+  github_git:
+    name: github-git
+    endpoints:
+      - host: github.com
+        port: 443
+        protocol: rest
+        tls: terminate
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/**/info/refs*" }
+          - allow: { method: POST, path: "/**/git-upload-pack" }
+          # Uncomment to allow push:
+          # - allow: { method: POST, path: "/**/git-receive-pack" }
+    binaries:
+      - { path: /usr/bin/git }
+      - { path: /usr/lib/git-core/git-remote-https }
+
+  github_rest_api:
+    name: github-rest-api
+    endpoints:
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        tls: terminate
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/gh }

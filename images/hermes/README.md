@@ -1,0 +1,91 @@
+# hermes
+
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) v0.23.5 (Nous Research), packaged as
+an NVIDIA OpenShell sandbox image for the k3s (amd64) cluster. It is preconfigured to use the Mac
+Studio llama-server (`qwen`) through the OpenShell `studio` provider. The image holds no
+credentials.
+
+Image: `ghcr.io/stephenl03/hermes` (tags `0.23.5`, `sha-<short>`, `latest`), built and pushed by
+[`.github/workflows/build.yml`](../../.github/workflows/build.yml). The version tag comes from
+[`VERSION`](VERSION); bump it together with `HERMES_VERSION` and `HERMES_COMMIT` in the Dockerfile.
+
+| Component | Version / pin |
+|---|---|
+| Base | `nvcr.io/nvidia/base/ubuntu:24.04@sha256:d9461f42…e378` (OCI index) |
+| Hermes Agent | tag `v0.23.5`, must resolve to commit `a428f5344f77…`; `uv sync --frozen --no-dev --extra pty --extra mcp` from the release's `uv.lock` |
+| Python (Hermes) | CPython 3.14.9 (python-build-standalone via `uv python install`) in `/opt/uv-python` |
+| uv | 0.13.5, GitHub release tarball, sha256-checked (same pins as Hermes's `pm/lock.json`) |
+| Python (agent scripts) | Ubuntu `python3` 3.12 + `python3-venv` |
+| gh | 2.103.3 (official cli.github.com apt repo) |
+| Other tools | git, curl, jq, ripgrep, fd, less, tmux, openssh-client, iproute2, procps, openssh-sftp-server |
+| User | `sandbox`, UID/GID 10001, HOME=`/sandbox`, `HERMES_HOME=/sandbox/.hermes` |
+
+Not included: Chromium (browser tools), the Node.js TUI (`hermes --tui`), the web dashboard and
+messaging-gateway extras. The default `hermes` interface is the classic prompt_toolkit REPL, which
+needs no Node.
+
+## Build locally (rootless podman)
+
+```bash
+# from the repo root
+podman build --platform linux/amd64 -t localhost/hermes:0.23.5 images/hermes
+CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:0.23.5
+```
+
+## Layout and OpenShell notes
+
+- Hermes code and its venv are in `/opt/hermes` (`/opt/hermes/.venv`, editable install of the
+  release checkout, `.git` removed), CPython in `/opt/uv-python`, `hermes` symlinked into
+  `/usr/local/bin`. All of `/opt` is read-only under the policy and comes from the image on every
+  start, so a new image upgrades Hermes in existing sandboxes.
+- **`/sandbox` is a PVC filled from the image only the first time a sandbox starts.** That covers
+  `HERMES_HOME=/sandbox/.hermes` (config, sessions, memories, skills) and `/sandbox/work`. Changes to
+  `config/config.yaml` only reach new sandboxes.
+- `config/config.yaml` (seeded to `/sandbox/.hermes/config.yaml`):
+  - `model`: `provider: custom`, `base_url: http://172.16.10.56:8000/v1`, `default: qwen`,
+    `api_key: ${OPENAI_API_KEY}`, `context_length: 65536`
+  - `terminal`: local backend, cwd `/sandbox`, `home_mode: real` (tools see `HOME=/sandbox`)
+  - `agent.disabled_toolsets: [browser, image_gen, tts]`; `updates.check: false`
+- Self-update checks are off: there is no `.git` in `/opt/hermes`, so `hermes --version` reports
+  `Install method: unknown` and does not contact GitHub. Upgrade by bumping the image.
+- `hermes chat` starts a background `hermes gateway run --idle-exit` process. It exits on its own.
+- `/etc/openshell/policy.yaml` = the pi policy plus `/opt` read-only, `/dev/pts` read-write (PTYs
+  for the terminal tool and REPL, from NemoClaw's Hermes policy), and GET-only PyPI. It does not
+  allow the model endpoint: the `studio` provider adds that.
+
+## Model access: the `studio` provider
+
+The provider profile `studio-llama` (provider `studio`) holds the llama-server key. In the sandbox,
+`OPENAI_API_KEY` is only a placeholder (`openshell:resolve:env:v1…`); the OpenShell proxy replaces
+it with the real bearer token on requests to `172.16.10.56:8000`, and only for the binaries listed
+in the profile. For Hermes these must include its interpreter, whose real path is under
+`/opt/uv-python`:
+
+```yaml
+binaries:
+  # ... existing entries (curl, /usr/bin/python3, /sandbox/.uv/python/**, /sandbox/.venv/**)
+  - /opt/hermes/.venv/**
+  - /opt/uv-python/**
+```
+
+## Run in OpenShell
+
+```bash
+openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:0.23.5 \
+  --provider studio --memory 4Gi --detach -- sleep infinity
+openshell sandbox connect hermes            # then run: hermes
+# one-shot, non-interactive:
+openshell sandbox exec -n hermes -- hermes chat -Q --yolo -q "Create /sandbox/work/hello.py ..."
+```
+
+OpenShell replaces the image's CMD with its supervisor, so always pass the command after `--`.
+`--yolo` skips Hermes's dangerous-command approval prompts, which a non-interactive run cannot
+answer; OpenShell's policy still applies.
+
+## Provenance
+
+- Install approach adapted from NVIDIA/NemoClaw `agents/hermes/Dockerfile.base` (uv sync from the
+  release lockfile, symlink into `/usr/local/bin`), without NemoClaw's patches, Node workspaces and
+  messaging extras. Hermes v0.23.5 needs Python 3.14 (every core dependency is marked
+  `python_version >= '3.14'`), so the system Python is not used for Hermes.
+- Upstream's own `Dockerfile` (Debian, s6-overlay, Chromium, Node TUI/web build) was not reused.
