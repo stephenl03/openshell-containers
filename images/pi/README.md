@@ -14,7 +14,7 @@ Image: `ghcr.io/stephenl03/pi` (tags `1.5.0`, `sha-<short>`, `latest`), built an
 | Node.js | 24.22.2 LTS, official tarball, sha256-checked |
 | pi | `@earendil-works/pi-coding-agent@1.5.0` (`npm -g --ignore-scripts`) |
 | pi-claude-auth | `npm:pi-claude-auth@0.1.3`, installed with `pi install` at build time |
-| gh | 2.103.3 (official cli.github.com apt repo) |
+| gh | 2.106.0 (official cli.github.com apt repo; the repo keeps only the latest version) |
 | Other tools | git, curl, jq, ripgrep, fd (`fd-find`, symlinked), less, openssh-client, iproute2, procps, openssh-sftp-server |
 | User | `sandbox`, UID/GID 10001, HOME=`/sandbox` |
 
@@ -41,8 +41,9 @@ CI builds the same Dockerfile for linux/amd64 only (the Node tarball is the x64 
   and gist.github.com.
 - `/etc/openshell/policy.yaml` is a trimmed copy of the community `pi` sandbox policy. It allows
   api.anthropic.com, claude.ai and platform.claude.com for pi/node, read-only git for github.com,
-  and read-only access to api.github.com for gh. **It has not been tested against gateway 0.1.7.**
-  You can override it with `--policy`.
+  and read-only access to api.github.com for gh. Gateway 0.1.7 rejects `tls: terminate`
+  ("unknown tls value", removed upstream in OpenShell 0.1.0), so the policy omits `tls` and gets
+  automatic TLS termination. You can override it with `--policy`.
 - The image sets `PI_TELEMETRY=0` and `PI_SKIP_VERSION_CHECK=1`, and turns off
   `enableInstallTelemetry` and `enableAnalytics` in `settings.json`.
 
