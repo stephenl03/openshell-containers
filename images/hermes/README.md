@@ -114,8 +114,13 @@ no inbound port; the API server on 8642 stays off).
   Never set `GATEWAY_ALLOW_ALL_USERS` / `TELEGRAM_ALLOW_ALL_USERS`.
 - `HERMES_TELEGRAM_DISABLE_FALLBACK_IPS=true` (image ENV) skips Hermes's DNS-over-HTTPS lookup of
   fallback IPs, which the policy would block; the proxy resolves `api.telegram.org`.
-- `--restart-policy always`: the OpenShell gateway restarts the main process (and so the
-  Telegram gateway) whenever it exits, and a replaced pod runs the same command.
+- `--restart-policy always`: when `hermes gateway run` exits (crash, kill), the OpenShell gateway
+  replaces the runtime and runs the same command again (tested: kill -> `Restart count: 1`, new
+  pod, Telegram reconnected, `/sandbox` kept). It does not cover a pod that dies underneath the
+  supervisor: deleting the pod (and likely a node reboot) leaves the sandbox in `Error`
+  (`PodFailed`, `SandboxSuspended`). Recover with
+  `openshell sandbox stop hermes && openshell sandbox start hermes` (tested: same command,
+  `/sandbox` PVC kept).
 
 ```bash
 openshell profile import -f images/hermes/providers/telegram.yaml
@@ -129,7 +134,12 @@ openshell logs hermes                       # "[telegram] Connected to Telegram 
 ```
 
 Only one process may poll a bot token: do not call `getUpdates` for this bot anywhere else, and
-do not start a second gateway inside the sandbox.
+do not start a second gateway inside the sandbox. If `~/.hermes/logs/gateway.log` shows
+`Telegram polling conflict (n/5)` while the sandbox's own log (`openshell logs hermes`) shows no
+second `getUpdates`, something outside the sandbox is polling the token. Hermes retries 5 times,
+then reconnects 3 times (120 s apart), then parks Telegram as `token_in_use_elsewhere` until the
+gateway restarts. Stop the other poller (or revoke the token in @BotFather and
+`openshell provider update telegram --credential TELEGRAM_BOT_TOKEN`), then restart the sandbox.
 
 ## Provenance
 
