@@ -1,0 +1,50 @@
+#!/usr/bin/python3 -I
+"""Codex launcher for OpenShell's gateway-managed ChatGPT OAuth (provider type `codex`).
+
+When the provider is attached, the sandbox only sees opaque placeholders in
+CODEX_AUTH_ACCESS_TOKEN / CODEX_AUTH_ACCOUNT_ID; the gateway owns the refresh token and the
+proxy swaps in the real access token on the way out. Placeholders are revision-scoped, so
+auth.json is rewritten on every run. Same layout as NVIDIA's
+examples/codex-app-server/start-codex-app-server: auth_mode chatgptAuthTokens, empty
+refresh_token (Codex must not refresh), and a non-secret JWT-shaped id_token that Codex only
+parses locally. Without the provider, Codex runs untouched (its own `codex login`).
+"""
+import base64
+import json
+import os
+import sys
+import time
+
+REAL = "/opt/codex/bin/codex"
+
+
+def b64u(value):
+    return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
+
+
+access = os.environ.get("CODEX_AUTH_ACCESS_TOKEN")
+account = os.environ.get("CODEX_AUTH_ACCOUNT_ID")
+if access and account:
+    now = int(time.time())
+    id_token = ".".join([
+        b64u({"alg": "none", "typ": "JWT"}),
+        b64u({"iss": "https://auth.openai.com", "aud": "codex", "sub": "openshell-hermes",
+              "email": "hermes@openshell.local", "iat": now, "exp": now + 86400}),
+        "placeholder",
+    ])
+    home = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    path = os.path.join(home, "auth.json")
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump({
+            "auth_mode": "chatgptAuthTokens",
+            "OPENAI_API_KEY": None,
+            "tokens": {"id_token": id_token, "access_token": access,
+                       "refresh_token": "", "account_id": account},
+            "last_refresh": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }, f, indent=2)
+    os.replace(tmp, path)
+
+os.execv(REAL, [REAL, *sys.argv[1:]])

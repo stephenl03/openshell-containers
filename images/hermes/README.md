@@ -104,10 +104,16 @@ no inbound port; the API server on 8642 stays off).
 
 - **Token:** provider `telegram` from the profile in `providers/telegram.yaml`. Inside the sandbox
   `TELEGRAM_BOT_TOKEN` is a placeholder; python-telegram-bot puts it in the URL path
-  (`/bot<TOKEN>/getUpdates`) and the OpenShell proxy swaps in the real token (path-segment
-  resolution, concatenated `bot<placeholder>` included) only for `api.telegram.org:443` and only
-  for `/opt/hermes/.venv/**` and `/opt/uv-python/**`. The profile's endpoint is composed into
-  the effective policy, so the image policy does not list Telegram.
+  (`/bot<TOKEN>/getUpdates`) and the OpenShell proxy swaps in the real token only for
+  `api.telegram.org:443` and only for `/opt/hermes/.venv/**` and `/opt/uv-python/**`. The
+  profile's endpoint is composed into the effective policy, so the image policy does not list
+  Telegram.
+- **Two credentials, same token (OpenShell 0.1.8+):** a path credential is bound to one
+  `path_template`, so `TELEGRAM_BOT_TOKEN` covers `/bot{credential}` (`path_subtree`) and
+  `TELEGRAM_FILE_TOKEN` covers `/file/bot{credential}` (photo/file downloads).
+  `patches/telegram_file_token.py` makes Hermes build file URLs from `TELEGRAM_FILE_TOKEN`.
+  Without it, downloads fail with `credential_placement_mismatch` ("Couldn't download your
+  photo (Forbidden)").
 - **Who can talk to it:** `TELEGRAM_ALLOWED_USERS=<numeric user id>` (sandbox `--env`; not a
   secret). Everyone else is denied; `unauthorized_dm_behavior: ignore` in `config.yaml` means
   unknown senders get no reply at all (Hermes's default `pair` would send them a pairing code).
@@ -124,8 +130,9 @@ no inbound port; the API server on 8642 stays off).
 
 ```bash
 openshell profile import -f images/hermes/providers/telegram.yaml
-TELEGRAM_BOT_TOKEN=... openshell provider create --name telegram --type telegram \
-  --credential TELEGRAM_BOT_TOKEN          # value read from the env, not argv
+TELEGRAM_BOT_TOKEN=... TELEGRAM_FILE_TOKEN=<same token> openshell provider create \
+  --name telegram --type telegram \
+  --credential TELEGRAM_BOT_TOKEN --credential TELEGRAM_FILE_TOKEN   # read from the env, not argv
 openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:sha-<commit> \
   --provider studio --provider telegram --memory 4Gi --detach --no-tty \
   --restart-policy always --env TELEGRAM_ALLOWED_USERS=<your telegram user id> \
@@ -140,6 +147,57 @@ second `getUpdates`, something outside the sandbox is polling the token. Hermes 
 then reconnects 3 times (120 s apart), then parks Telegram as `token_in_use_elsewhere` until the
 gateway restarts. Stop the other poller (or revoke the token in @BotFather and
 `openshell provider update telegram --credential TELEGRAM_BOT_TOKEN`), then restart the sandbox.
+
+## Coding agents: Claude Code and Codex (subscriptions)
+
+The image ships `claude` (Claude Code native binary) and `codex` (Codex static binary). Hermes
+drives them through its bundled `claude-code` and `codex` skills (terminal tool). Both use
+subscriptions, and neither real credential is readable inside the sandbox.
+
+- **Claude Code (Pro/Max):** `claude setup-token` on a trusted machine makes a long-lived
+  (about 1 year) OAuth token. It is stored in provider `claude-sub` (profile
+  `images/claude-code/providers/claude-code-oauth.yaml`, imported `--global`). Inside the sandbox
+  `CLAUDE_CODE_OAUTH_TOKEN` is a placeholder; the proxy sends the real token as
+  `Authorization: Bearer` to `api.anthropic.com` for `/usr/local/bin/claude` only. No refresh is
+  needed, so the gateway's refresh worker is not used.
+- **Codex (ChatGPT plan):** gateway-managed OAuth, from NVIDIA's `examples/codex-app-server`.
+  The gateway keeps the refresh token and rotates the access token (`providers/codex.yaml`,
+  `oauth2_refresh_token`). The sandbox gets placeholders in `CODEX_AUTH_ACCESS_TOKEN` and
+  `CODEX_AUTH_ACCOUNT_ID`. `/usr/local/bin/codex` (`bin/codex`) writes `~/.codex/auth.json`
+  with `auth_mode: chatgptAuthTokens` and an empty refresh token on every run, then execs
+  `/opt/codex/bin/codex`, the only binary the profile allows to reach OpenAI.
+- Use a **separate** Codex login for the gateway. OpenAI rotates refresh tokens, so sharing your
+  desktop login would log one of them out.
+- Usage counts against your Claude and ChatGPT plan limits.
+
+```bash
+# Claude: run in your own terminal, so the token is not echoed or logged.
+claude setup-token                       # copy the sk-ant-oat01-... token it prints
+openshell profile import -f images/claude-code/providers/claude-code-oauth.yaml --global
+read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN \
+  && openshell provider create --name claude-sub --type claude-code-oauth \
+       --credential CLAUDE_CODE_OAUTH_TOKEN; unset CLAUDE_CODE_OAUTH_TOKEN
+
+# Codex: a separate login, used only to bootstrap the gateway.
+export CODEX_BOOTSTRAP_HOME="$HOME/.config/openshell/codex-bootstrap"
+mkdir -p "$CODEX_BOOTSTRAP_HOME" && chmod 700 "$CODEX_BOOTSTRAP_HOME"
+CODEX_HOME="$CODEX_BOOTSTRAP_HOME" codex -c cli_auth_credentials_store=file login --device-auth
+openshell profile import -f images/hermes/providers/codex.yaml
+AUTH="$CODEX_BOOTSTRAP_HOME/auth.json"
+openshell provider create --name codex --type codex \
+  --credential "CODEX_AUTH_ACCESS_TOKEN=$(jq -er .tokens.access_token "$AUTH")" \
+  --credential "CODEX_AUTH_ACCOUNT_ID=$(jq -er .tokens.account_id "$AUTH")"
+env "CODEX_AUTH_REFRESH_TOKEN=$(jq -er .tokens.refresh_token "$AUTH")" \
+  openshell provider refresh configure codex --credential-key CODEX_AUTH_ACCESS_TOKEN \
+    --strategy oauth2-refresh-token --material client_id=app_EMoamEEZ73f0CkXaXp7hrann \
+    --secret-material-env refresh_token=CODEX_AUTH_REFRESH_TOKEN
+openshell provider refresh rotate codex --credential-key CODEX_AUTH_ACCESS_TOKEN
+rm -f "$AUTH"                            # the gateway owns the session now; do not `codex logout`
+
+# Attach both to the running sandbox.
+openshell sandbox provider attach hermes claude-sub
+openshell sandbox provider attach hermes codex
+```
 
 ## Provenance
 
