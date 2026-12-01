@@ -19,8 +19,9 @@ credentials:
     description: Telegram bot token from @BotFather
     env_vars: [TELEGRAM_BOT_TOKEN]
     required: true
-    auth_style: path
-    path_template: /bot{credential}/
+    # 0.1.10+: `path` must match the whole path; `path_subtree` covers /bot<token>/<method>.
+    auth_style: path_subtree
+    path_template: /bot{credential}
 discovery:
   credentials: [bot_token]
 endpoints:
