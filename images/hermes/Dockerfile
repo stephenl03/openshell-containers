@@ -94,6 +94,13 @@ RUN set -eux; \
     grep -q "v${HERMES_VERSION} " /tmp/hermes-version; \
     rm -rf /tmp/hermes-build-home /tmp/hermes-version
 
+# Local patches to the Hermes checkout (see each file's docstring).
+COPY patches/ /tmp/hermes-patches/
+RUN /opt/hermes/.venv/bin/python -I /tmp/hermes-patches/telegram_file_token.py \
+      /opt/hermes/plugins/platforms/telegram/adapter.py \
+ && /opt/hermes/.venv/bin/python -I -m py_compile /opt/hermes/plugins/platforms/telegram/adapter.py \
+ && rm -rf /tmp/hermes-patches
+
 # Runtime user matching OpenShell's Kubernetes default identity. HOME = /sandbox
 # (the only writable tree besides /tmp under the OpenShell filesystem policy).
 RUN groupadd --gid "${SANDBOX_GID}" sandbox \

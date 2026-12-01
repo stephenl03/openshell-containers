@@ -22,6 +22,15 @@ credentials:
     # 0.1.10+: `path` must match the whole path; `path_subtree` covers /bot<token>/<method>.
     auth_style: path_subtree
     path_template: /bot{credential}
+  # Same bot token again, stored as a second credential: 0.1.8+ binds one credential to
+  # one path_template, and getFile downloads live under /file/bot<token>/. Hermes uses it
+  # for file URLs via patches/telegram_file_token.py.
+  - name: file_token
+    description: Telegram bot token (same value) for /file/bot<token>/ downloads
+    env_vars: [TELEGRAM_FILE_TOKEN]
+    required: false
+    auth_style: path_subtree
+    path_template: /file/bot{credential}
 discovery:
   credentials: [bot_token]
 endpoints:
