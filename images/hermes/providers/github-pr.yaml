@@ -1,0 +1,62 @@
+# GitHub for Hermes: read GitHub, push branches and open PRs on
+# stephenl03/k3s-cluster only. Merging stays denied: the human reviews and
+# merges, then Flux applies (k3s-cluster cluster/apps/default/openshell/policies).
+#
+# Pair with a fine-grained PAT: owner stephenl03, only repo k3s-cluster,
+# Contents read/write + Pull requests read/write. The token scope limits which
+# repo; this profile limits which actions. Note: git-receive-pack cannot see the
+# branch name, so a push to main is not blocked here (trusted for now).
+#
+#   openshell profile import -f images/hermes/providers/github-pr.yaml
+#   openshell provider create --name github --type github-pr --credential GH_TOKEN
+#   openshell sandbox provider attach hermes github
+id: github-pr
+display_name: GitHub (PRs to k3s-cluster)
+description: GitHub reads, plus push and pull requests for stephenl03/k3s-cluster; no merge
+category: source_control
+credentials:
+  - name: api_token
+    description: Fine-grained PAT limited to stephenl03/k3s-cluster
+    # gh sends "Authorization: token <t>"; git (via gh auth git-credential)
+    # sends Basic. The proxy rewrites the placeholder in both.
+    env_vars: [GH_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+endpoints:
+  - host: api.github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/repos/stephenl03/k3s-cluster/pulls" }
+      - allow: { method: PATCH, path: "/repos/stephenl03/k3s-cluster/pulls/*" }
+      - allow: { method: POST, path: "/repos/stephenl03/k3s-cluster/issues/*/comments" }
+  # gh uses GraphQL for most PR commands. Queries plus PR create/edit/comment;
+  # mergePullRequest / enablePullRequestAutoMerge are not allowed.
+  - host: api.github.com
+    port: 443
+    path: /graphql
+    protocol: graphql
+    enforcement: enforce
+    rules:
+      - allow:
+          operation_type: query
+      - allow:
+          operation_type: mutation
+          fields: [createPullRequest, updatePullRequest, addComment]
+  - host: github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/**/git-upload-pack" }
+      - allow: { method: POST, path: "/stephenl03/k3s-cluster/git-receive-pack" }
+      - allow: { method: POST, path: "/stephenl03/k3s-cluster.git/git-receive-pack" }
+binaries: [/usr/bin/gh, /usr/bin/git, /usr/lib/git-core/git-remote-https]
