@@ -25,9 +25,15 @@ terminal:
   home_mode: real
 
 agent:
-  # No Chromium in the image; image generation and TTS need cloud APIs the
-  # policy does not allow.
-  disabled_toolsets: [browser, image_gen, tts]
+  # Image generation and TTS need cloud APIs the policy does not allow.
+  disabled_toolsets: [image_gen, tts]
+
+# No Chromium in the image: the browser tools drive a remote Kasm Chrome on
+# k3s over CDP (BROWSER_CDP_URL in ~/.hermes/.env). OpenShell DNS returns
+# 198.18.x.x for every host, so Hermes's own private-URL guard would block
+# all sites; the k3s NetworkPolicy on the browser pod is the SSRF control.
+browser:
+  allow_private_urls: true
 
 updates:
   # The image has no git checkout; upgrades come from a new image tag.

@@ -45,7 +45,7 @@ CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:0.23.5
   - `model`: `provider: custom`, `base_url: http://172.16.10.56:8000/v1`, `default: qwen`,
     `api_key: ${OPENAI_API_KEY}`, `context_length: 65536`
   - `terminal`: local backend, cwd `/sandbox`, `home_mode: real` (tools see `HOME=/sandbox`)
-  - `agent.disabled_toolsets: [browser, image_gen, tts]`; `updates.check: false`;
+  - `agent.disabled_toolsets: [image_gen, tts]`; `browser.allow_private_urls: true` (remote Kasm Chrome, see below); `updates.check: false`;
     `model_catalog.enabled: false` (the curated model lists come from openrouter.ai and
     raw.githubusercontent.com, which the policy blocks)
   - `_config_version: 54` (v0.23.5's schema). Without it Hermes logs "config predates version 12"
@@ -206,3 +206,25 @@ openshell sandbox provider attach hermes codex
   messaging extras. Hermes v0.23.5 needs Python 3.14 (every core dependency is marked
   `python_version >= '3.14'`), so the system Python is not used for Hermes.
 - Upstream's own `Dockerfile` (Debian, s6-overlay, Chromium, Node TUI/web build) was not reused.
+
+## Browser (remote Kasm Chrome) and GitHub PRs
+
+- Browser: two Kasm Chrome pods on k3s (k3s-cluster `cluster/apps/default/hermes-browser`). Set
+  `BROWSER_CDP_URL=http://10.43.200.11:9222` (disposable) in `/sandbox/.hermes/.env`; the persistent
+  one is `/browser connect http://10.43.200.10:9222`. Policy rules `hermes_browser` and
+  `hermes_browser_temp` in `config/policy.yaml`. Restart the gateway after config changes (settings
+  are cached per process). Existing chat sessions keep their old tool list: send `/new`.
+- GitHub: provider profile [`providers/github-pr.yaml`](providers/github-pr.yaml). Fine-grained PAT
+  (only `k3s-cluster`, Contents + Pull requests read/write) in Bitwarden item `hermes github-pr token`
+  (Home, Default collection):
+
+  ```bash
+  openshell profile import -f images/hermes/providers/github-pr.yaml
+  read -rs GH_TOKEN && export GH_TOKEN && openshell provider create --name github --type github-pr --credential GH_TOKEN; unset GH_TOKEN
+  openshell sandbox provider attach hermes github   # then sandbox stop/start
+  ```
+
+  Verified 2026-12-02: push and `gh pr create` work; `gh pr merge` (GraphQL) and
+  `PUT /pulls/<n>/merge` return `policy_denied`.
+- Live sandbox policy is GitOps-managed: k3s-cluster `cluster/apps/default/openshell/policies/hermes.yaml`,
+  applied every 5 minutes by the `openshell-policy-sync` CronJob. Hermes requests access by PR to it.
