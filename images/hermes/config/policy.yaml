@@ -84,6 +84,37 @@ network_policies:
       - { path: /opt/hermes/.venv/** }
       - { path: /opt/uv-python/** }
 
+  # Kasm Chrome browsers on k3s (namespace hermes-browser), driven over CDP.
+  # Plain L4: CDP is a WebSocket. Pinned Service clusterIPs (Chrome rejects
+  # DNS Host headers). kasm-chrome keeps logins; kasm-chrome-temp is wiped on
+  # restart and is Hermes's default (BROWSER_CDP_URL). Hermes also needs
+  # browser.allow_private_urls: true, because OpenShell DNS returns 198.18.x.x.
+  hermes_browser:
+    name: hermes_browser
+    endpoints:
+      - host: '10.43.200.10'
+        port: 9222
+        allowed_ips: ['10.43.200.10/32']
+    binaries:
+      - { path: /usr/bin/python3 }
+      - { path: /usr/local/bin/python }
+      - { path: /opt/hermes/.venv/** }
+      - { path: /opt/uv-python/** }
+      - { path: /sandbox/.venv/** }
+
+  hermes_browser_temp:
+    name: hermes_browser_temp
+    endpoints:
+      - host: '10.43.200.11'
+        port: 9222
+        allowed_ips: ['10.43.200.11/32']
+    binaries:
+      - { path: /usr/bin/python3 }
+      - { path: /usr/local/bin/python }
+      - { path: /opt/hermes/.venv/** }
+      - { path: /opt/uv-python/** }
+      - { path: /sandbox/.venv/** }
+
   github_git:
     name: github-git
     endpoints:
