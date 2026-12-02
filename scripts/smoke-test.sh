@@ -15,5 +15,13 @@ dir="$root/images/$name"
 version=$(tr -d '[:space:]' < "$dir/VERSION")
 echo "smoke-test: $ref (expect version $version)"
 
-cat "$root/scripts/smoke-common.sh" "$dir/smoke-test.sh" \
+# Images with a SMOKE_STANDALONE marker are not sandbox images: they get only
+# the fail/check_version helpers, not the sandbox checks in smoke-common.sh.
+if [ -f "$dir/SMOKE_STANDALONE" ]; then
+  common=$(sed -n '1,/^fail() {/p' "$root/scripts/smoke-common.sh"; sed -n '/^check_version() {/,/^}/p' "$root/scripts/smoke-common.sh")
+else
+  common=$(cat "$root/scripts/smoke-common.sh")
+fi
+
+{ printf '%s\n' "$common"; cat "$dir/smoke-test.sh"; } \
   | "$engine" run --rm -i --network=none --user 10001:10001 --entrypoint /bin/bash "$ref" -s -- "$version"
