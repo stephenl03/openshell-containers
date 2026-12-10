@@ -3,7 +3,7 @@
 # inside a sandbox stick; image changes here only reach new sandboxes.
 #
 # Default model: the Mac Studio llama-server (router mode, alias "qwen" =
-# Qwen3.6-35B-A3B, 64k context per model). The OpenShell `studio` provider
+# Qwen4-35B-A3B Uncensored, 64k context per model). The OpenShell `studio` provider
 # (profile studio-llama) sets OPENAI_API_KEY to a placeholder; the sandbox
 # proxy swaps in the real bearer token on requests to 172.16.10.56:8000.
 
