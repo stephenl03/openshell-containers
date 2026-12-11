@@ -1,20 +1,20 @@
 # hermes
 
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) v0.23.5 (Nous Research), packaged as
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) v1.0.2 (Nous Research), packaged as
 an NVIDIA OpenShell sandbox image for the k3s (amd64) cluster. It is preconfigured to use the Mac
 Studio llama-server (`qwen`) through the OpenShell `studio` provider. The image holds no
 credentials.
 
-Image: `ghcr.io/stephenl03/hermes` (tags `0.23.5`, `sha-<short>`, `latest`), built and pushed by
+Image: `ghcr.io/stephenl03/hermes` (tags `1.0.2`, `sha-<short>`, `latest`), built and pushed by
 [`.github/workflows/build.yml`](../../.github/workflows/build.yml). The version tag comes from
 [`VERSION`](VERSION); bump it together with `HERMES_VERSION` and `HERMES_COMMIT` in the Dockerfile.
 
 | Component | Version / pin |
 |---|---|
 | Base | `nvcr.io/nvidia/base/ubuntu:24.04@sha256:d9461f42…e378` (OCI index) |
-| Hermes Agent | tag `v0.23.5`, must resolve to commit `a428f5344f77…`; `uv sync --frozen --no-dev --extra pty --extra mcp` from the release's `uv.lock` |
+| Hermes Agent | tag `v1.0.2`, must resolve to commit `750c82d8c6ea…`; `uv sync --frozen --no-dev --extra pty --extra mcp --extra telegram` from the release's `uv.lock` |
 | Python (Hermes) | CPython 3.14.9 (python-build-standalone via `uv python install`) in `/opt/uv-python` |
-| uv | 0.13.5, GitHub release tarball, sha256-checked (same pins as Hermes's `pm/lock.json`) |
+| uv | 0.13.5, GitHub release tarball, sha256-checked (same pins as Hermes's `pm/lock.json`, unchanged from v0.23.5 to v1.0.2) |
 | Python (agent scripts) | Ubuntu `python3` 3.12 + `python3-venv` |
 | gh | 2.106.0 (official cli.github.com apt repo; the repo keeps only the latest version) |
 | Other tools | git, curl, jq, ripgrep, fd, less, tmux, openssh-client, iproute2, procps, openssh-sftp-server |
@@ -28,8 +28,8 @@ needs no Node.
 
 ```bash
 # from the repo root
-podman build --platform linux/amd64 -t localhost/hermes:0.23.5 images/hermes
-CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:0.23.5
+podman build --platform linux/amd64 -t localhost/hermes:1.0.2 images/hermes
+CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:1.0.2
 ```
 
 ## Layout and OpenShell notes
@@ -48,13 +48,13 @@ CONTAINER_ENGINE=podman scripts/smoke-test.sh hermes localhost/hermes:0.23.5
   - `agent.disabled_toolsets: [image_gen, tts]`; `browser.allow_private_urls: true` (remote Kasm Chrome, see below); `updates.check: false`;
     `model_catalog.enabled: false` (the curated model lists come from openrouter.ai and
     raw.githubusercontent.com, which the policy blocks)
-  - `_config_version: 54` (v0.23.5's schema). Without it Hermes logs "config predates version 12"
+  - `_config_version: 57` (v1.0.2's schema; existing sandboxes: `hermes config migrate`). Without it Hermes logs "config predates version 12"
     and skips migrations.
   - Hermes warns that `context_length` pins `qwen` at 65,536 while llama-server advertises 131,072.
     The pin is intended (64k per model in router mode).
 - Self-update checks are off: there is no `.git` in `/opt/hermes`, and `/opt/hermes/install-stamp.json`
   (written by Hermes's `scripts/write_install_stamp.py`, `updateMechanism: external`) supplies the
-  version. `hermes --version` prints `v0.23.5 … upstream a428f534`, `Install method: unknown`, and
+  version. `hermes --version` prints `v1.0.2 … upstream 750c82d8`, `Install method: unknown`, and
   does not contact GitHub. Upgrade by bumping the image.
 - `hermes chat` hands the turn to a background `hermes gateway run --idle-exit` process (exits
   after 600 s idle). It keeps the config it started with: after editing `config.yaml`, stop it
@@ -86,7 +86,7 @@ binaries:
 ## Run in OpenShell
 
 ```bash
-openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:0.23.5 \
+openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:1.0.2 \
   --provider studio --memory 4Gi --detach -- sleep infinity
 openshell sandbox connect hermes            # then run: hermes
 # one-shot, non-interactive:
@@ -203,7 +203,7 @@ openshell sandbox provider attach hermes codex
 
 - Install approach adapted from NVIDIA/NemoClaw `agents/hermes/Dockerfile.base` (uv sync from the
   release lockfile, symlink into `/usr/local/bin`), without NemoClaw's patches, Node workspaces and
-  messaging extras. Hermes v0.23.5 needs Python 3.14 (every core dependency is marked
+  messaging extras. Hermes (v0.23.5 through v1.0.2) needs Python 3.14 (every core dependency is marked
   `python_version >= '3.14'`), so the system Python is not used for Hermes.
 - Upstream's own `Dockerfile` (Debian, s6-overlay, Chromium, Node TUI/web build) was not reused.
 

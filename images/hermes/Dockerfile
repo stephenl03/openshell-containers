@@ -2,8 +2,8 @@
 #
 # Hermes Agent (NousResearch/hermes-agent), packaged as an NVIDIA OpenShell sandbox image.
 #
-#   podman build --platform linux/amd64 -t localhost/hermes:0.23.5 images/hermes   (from the repo root)
-#   openshell sandbox create --from ghcr.io/stephenl03/hermes:0.23.5 --provider studio -- hermes
+#   podman build --platform linux/amd64 -t localhost/hermes:1.0.2 images/hermes   (from the repo root)
+#   openshell sandbox create --from ghcr.io/stephenl03/hermes:1.0.2 --provider studio -- hermes
 #   Telegram gateway (always-on): README.md "Telegram gateway".
 #
 # No credentials are baked in. The default model is the Mac Studio llama-server; its
@@ -71,13 +71,13 @@ FROM ${BASE_IMAGE}
 ARG CLAUDE_CODE_VERSION=2.1.330
 ARG CODEX_VERSION=0.172.0
 ARG GH_VERSION=2.106.0
-# uv and CPython pins match hermes-agent v0.23.5 pm/lock.json (linux-x64).
+# uv and CPython pins match hermes-agent v1.0.2 pm/lock.json (linux-x64; unchanged since v0.23.5).
 ARG UV_VERSION=0.13.5
 ARG UV_SHA256=f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f
 ARG PYTHON_VERSION=3.14.9
 # Release tag and the commit it must resolve to.
-ARG HERMES_VERSION=0.23.5
-ARG HERMES_COMMIT=a428f5344f777ccafe389c79d5b09384abef1437
+ARG HERMES_VERSION=1.0.2
+ARG HERMES_COMMIT=750c82d8c6ea29fe0d431cd71d4baef86692eb64
 # pty is an empty marker extra (ptyprocess is a core dep); mcp adds MCP client support;
 # telegram adds python-telegram-bot for the Telegram gateway (Hermes would otherwise try to
 # lazy-install it into the read-only /opt venv at first use).
