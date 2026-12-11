@@ -8,6 +8,8 @@ credentials.
 Image: `ghcr.io/stephenl03/hermes` (tags `1.0.2`, `sha-<short>`, `latest`), built and pushed by
 [`.github/workflows/build.yml`](../../.github/workflows/build.yml). The version tag comes from
 [`VERSION`](VERSION); bump it together with `HERMES_VERSION` and `HERMES_COMMIT` in the Dockerfile.
+Image-only changes (same Hermes) add a revision suffix, e.g. `1.0.2-1`; the smoke test strips it
+before comparing with `hermes --version`.
 
 | Component | Version / pin |
 |---|---|
@@ -117,6 +119,9 @@ openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:<new ver
 kubectl patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Delete"}}'
 openshell sandbox exec -n hermes --no-tty -- hermes config migrate </dev/null   # gateway boot also migrates
 ```
+
+The recreated sandbox re-adopts the existing PVC at its current size (64Gi since 2026-12-11), not
+the 5Gi default; check with `df -h /sandbox` afterwards.
 
 Use a tag the nodes have never pulled (pods use `IfNotPresent`). The policy CronJob re-applies the
 GitOps policy within 5 minutes. Since v1.0, Hermes tries to install catalog "default plugins" at
@@ -254,3 +259,38 @@ openshell sandbox provider attach hermes codex
   `PUT /pulls/<n>/merge` return `policy_denied`.
 - Live sandbox policy is GitOps-managed: k3s-cluster `cluster/apps/default/openshell/policies/hermes.yaml`,
   applied every 5 minutes by the `openshell-policy-sync` CronJob. Hermes requests access by PR to it.
+
+## Copying files to TrueNAS (rsync over SSH)
+
+Large files (models, datasets, downloads) are worked on in `/sandbox/work` (the `/sandbox` PVC is
+64 GiB) and then moved to the TrueNAS box: user `hermes`, dataset `storage-x/hermes`, path
+`/mnt/storage-x/hermes`.
+
+- **Image:** `rsync` and `openssh-client` (since `1.0.2-1`).
+- **Policy:** rule `truenas_rsync` allows `172.16.10.145:22` (`allowed_ips: 172.16.10.145/32`)
+  for `/usr/bin/ssh` and `/usr/bin/rsync` only. The host is an IP because OpenShell DNS returns
+  198.18.x.x for names. The live copy is the GitOps file in k3s-cluster
+  (`cluster/apps/default/openshell/policies/hermes.yaml`); keep both in sync.
+- **Key:** ed25519, comment `hermes@openshell`, in Bitwarden as "hermes truenas rsync ssh key"
+  (Home org, Default collection). Installed in the sandbox at `/sandbox/.ssh/truenas_hermes`
+  (600, owned by `sandbox`); the public key goes into the TrueNAS user's authorized keys.
+- **SSH config** (`/sandbox/.ssh/config`, `HOME=/sandbox`), on the PVC so it survives image
+  upgrades:
+
+  ```
+  Host truenas
+    HostName 172.16.10.145
+    User hermes
+    IdentityFile /sandbox/.ssh/truenas_hermes
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+  ```
+
+```bash
+rsync -a --partial --progress /sandbox/work/<file-or-dir> truenas:/mnt/storage-x/hermes/<topic>/
+ssh -o BatchMode=yes truenas true      # connectivity check
+```
+
+`SOUL.md` tells Hermes to do this and to delete the local copy only after a successful rsync.
+To reinstall the key, pipe it from Bitwarden into
+`openshell sandbox exec -n hermes --no-tty -- sh -c 'umask 077; cat > /sandbox/.ssh/truenas_hermes'`.

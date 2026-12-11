@@ -91,7 +91,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # and runs, and tmux for Hermes's terminal tool.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl git jq ripgrep fd-find xz-utils less openssh-client \
+      ca-certificates curl git jq ripgrep fd-find xz-utils less openssh-client rsync \
       iproute2 procps openssh-sftp-server \
       python3 python3-venv tmux \
  && ln -s /usr/bin/fdfind /usr/local/bin/fd \
