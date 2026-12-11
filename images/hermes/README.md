@@ -97,6 +97,32 @@ OpenShell replaces the image's CMD with its supervisor, so always pass the comma
 `--yolo` skips Hermes's dangerous-command approval prompts, which a non-interactive run cannot
 answer; OpenShell's policy still applies.
 
+## Upgrading an existing sandbox (keep the `/sandbox` PVC)
+
+OpenShell 0.1.10 cannot change a sandbox's image in place (`UpdateSandbox` image updates are off on
+this gateway), so recreate the sandbox under the same name. The agent-sandbox controller adopts an
+unowned PVC whose `agents.x-k8s.io/sandbox-name-hash` label matches the name, so orphan it first
+(done for 0.23.5 -> 1.0.2 on 2026-12-11):
+
+```bash
+PV=$(kubectl -n openshell get pvc workspace-default--hermes -o jsonpath='{.spec.volumeName}')
+kubectl patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'   # safety net
+openshell sandbox stop hermes
+kubectl -n openshell patch pvc workspace-default--hermes --type=json \
+  -p '[{"op":"remove","path":"/metadata/ownerReferences"}]'
+openshell sandbox delete hermes            # PVC stays Bound
+openshell sandbox create --name hermes --from ghcr.io/stephenl03/hermes:<new version> \
+  --provider studio --provider telegram --provider github --memory 4Gi --detach --no-tty \
+  --restart-policy always --env TELEGRAM_ALLOWED_USERS=<id> -- hermes gateway run --no-supervise
+kubectl patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Delete"}}'
+openshell sandbox exec -n hermes --no-tty -- hermes config migrate </dev/null   # gateway boot also migrates
+```
+
+Use a tag the nodes have never pulled (pods use `IfNotPresent`). The policy CronJob re-applies the
+GitOps policy within 5 minutes. Since v1.0, Hermes tries to install catalog "default plugins" at
+boot; they fail here (the policy blocks python-build-standalone downloads) and are retried with
+backoff, logged in `~/.hermes/logs/default-plugins.log`. Harmless.
+
 ## Telegram gateway (always-on)
 
 `hermes gateway run` as the sandbox's main process, long-polling the Telegram Bot API (no webhook,
