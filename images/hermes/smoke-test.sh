@@ -12,6 +12,7 @@ grep -qF '  api_key: ${OPENAI_API_KEY}' "$HERMES_HOME/config.yaml" || fail "conf
 [ ! -e "$HERMES_HOME/.env" ] && [ ! -e "$HERMES_HOME/auth.json" ] || fail "credentials in HERMES_HOME"
 [ -z "${OPENAI_API_KEY:-}${ANTHROPIC_API_KEY:-}${OPENROUTER_API_KEY:-}" ] || fail "auth env baked into image"
 for t in python3 tmux uv rsync ssh; do command -v "$t" >/dev/null || fail "missing $t"; done
-rsync --version | head -1 || fail "rsync --version failed"
+rv=$(rsync --version) || fail "rsync --version failed"
+echo "${rv%%$'\n'*}"
 echo "ok: python $py at $(readlink -f /opt/hermes/.venv/bin/python), HERMES_HOME config present, no auth env"
 echo "SMOKE TEST PASSED"
