@@ -27,6 +27,9 @@ terminal:
 agent:
   # Image generation and TTS need cloud APIs the policy does not allow.
   disabled_toolsets: [image_gen, tts]
+  # The Studio Qwen4 chat template accepts only low, high or xhigh; the
+  # default "medium" gets HTTP 400.
+  reasoning_effort: high
 
 # No Chromium in the image: the browser tools drive a remote Kasm Chrome on
 # k3s over CDP (BROWSER_CDP_URL in ~/.hermes/.env). OpenShell DNS returns
